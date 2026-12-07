@@ -1,0 +1,2633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AnyThreeD — 3D Print Order &amp; Billing Portal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Self-contained layout & color system so the portal always looks sharp even if Tailwind CDN is slow or blocked */
+        *, *::before, *::after { box-sizing: border-box; }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+        .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+        .hidden { display: none !important; }
+        .flex { display: flex; }
+        .inline-flex { display: inline-flex; }
+        .grid { display: grid; }
+        .block { display: block; }
+        .items-center { align-items: center; }
+        .items-start { align-items: flex-start; }
+        .justify-between { justify-content: space-between; }
+        .justify-center { justify-content: center; }
+        .justify-end { justify-content: flex-end; }
+        .flex-wrap { flex-wrap: wrap; }
+        .flex-col { flex-direction: column; }
+        .flex-1 { flex: 1 1 0%; }
+        .shrink-0 { flex-shrink: 0; }
+        .gap-1 { gap: 0.25rem; }
+        .gap-1\.5 { gap: 0.375rem; }
+        .gap-2 { gap: 0.5rem; }
+        .gap-2\.5 { gap: 0.625rem; }
+        .gap-3 { gap: 0.75rem; }
+        .gap-4 { gap: 1rem; }
+        .w-full { width: 100%; }
+        .max-w-7xl { max-width: 80rem; margin-left: auto; margin-right: auto; }
+        .mx-auto { margin-left: auto; margin-right: auto; }
+
+        /* Header & Brand */
+        .app-header {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            color: #ffffff;
+            border-bottom: 1px solid #1e293b;
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+        }
+        .brand-logo {
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 0.75rem;
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(99, 102, 241, 0.4);
+            color: #ffffff;
+            flex-shrink: 0;
+        }
+
+        /* Role Switcher Pill */
+        .role-pill {
+            display: inline-flex;
+            align-items: center;
+            background-color: rgba(15, 23, 42, 0.75);
+            border: 1px solid #334155;
+            border-radius: 0.75rem;
+            padding: 0.25rem;
+        }
+        .role-btn {
+            padding: 0.375rem 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.375rem;
+            transition: all 0.15s ease;
+        }
+        .role-btn-active-customer {
+            background-color: #0284c7;
+            color: #ffffff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+        }
+        .role-btn-active-admin {
+            background-color: #4f46e5;
+            color: #ffffff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+        }
+        .role-btn-inactive {
+            background: transparent;
+            color: #94a3b8;
+        }
+        .role-btn-inactive:hover { color: #ffffff; }
+
+        /* Buttons */
+        button, .btn {
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .btn-primary {
+            background-color: #4f46e5;
+            color: #ffffff;
+            border: none;
+            border-radius: 0.75rem;
+            padding: 0.625rem 1rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            box-shadow: 0 1px 3px rgba(79, 70, 229, 0.3);
+        }
+        .btn-primary:hover { background-color: #4338ca; }
+        .btn-emerald {
+            background-color: #059669;
+            color: #ffffff;
+            border: none;
+            border-radius: 0.75rem;
+            padding: 0.625rem 0.9rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            box-shadow: 0 1px 3px rgba(5, 150, 105, 0.3);
+        }
+        .btn-emerald:hover { background-color: #047857; }
+        .btn-ghost-dark {
+            background-color: #1e293b;
+            color: #e2e8f0;
+            border: 1px solid #334155;
+            border-radius: 0.75rem;
+            padding: 0.45rem 0.75rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.375rem;
+        }
+        .btn-ghost-dark:hover { background-color: #334155; color: #ffffff; }
+
+        /* Cards & Containers */
+        .card {
+            background-color: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+            gap: 0.75rem;
+        }
+        .kpi-card {
+            background-color: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.875rem;
+            padding: 0.875rem 1rem;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+
+        /* Batch / Order Page Tabs */
+        .tabs-bar {
+            background-color: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .page-tab {
+            padding: 0.5rem 0.875rem;
+            border-radius: 0.75rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            border: 1px solid #e2e8f0;
+            background-color: #f8fafc;
+            color: #334155;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            white-space: nowrap;
+        }
+        .page-tab:hover { background-color: #f1f5f9; }
+        .page-tab-active {
+            background-color: #0f172a;
+            color: #ffffff;
+            border-color: #0f172a;
+            box-shadow: 0 2px 4px rgba(15, 23, 42, 0.15);
+        }
+        .vault-tab-active {
+            background-color: #065f46;
+            color: #ffffff;
+            border-color: #065f46;
+        }
+
+        /* Data Table */
+        .table-wrap { overflow-x: auto; width: 100%; }
+        table.orders-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            min-width: 980px;
+        }
+        table.orders-table thead tr {
+            background-color: #0f172a;
+            color: #f8fafc;
+            font-size: 0.6875rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        table.orders-table th { padding: 0.875rem 0.875rem; }
+        table.orders-table td {
+            padding: 0.875rem 0.875rem;
+            border-bottom: 1px solid #e2e8f0;
+            vertical-align: middle;
+        }
+        table.orders-table tbody tr:hover { background-color: #f8fafc; }
+        table.orders-table tbody tr.row-closed { background-color: #ecfdf5; }
+        table.orders-table tfoot tr {
+            background-color: #f8fafc;
+            border-top: 2px solid #cbd5e1;
+        }
+
+        /* Badges & Status Pills */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.2rem 0.55rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .size-chip {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.15rem 0.5rem;
+            border-radius: 0.375rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            background-color: #eef2ff;
+            color: #3730a3;
+            border: 1px solid #c7d2fe;
+            margin: 0.125rem;
+        }
+
+        /* Inputs & Selects */
+        input[type="text"], input[type="number"], input[type="date"], input[type="password"], select {
+            font-family: inherit;
+            border: 1px solid #cbd5e1;
+            border-radius: 0.625rem;
+            background-color: #f8fafc;
+            color: #0f172a;
+            padding: 0.45rem 0.7rem;
+            font-size: 0.8125rem;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #6366f1;
+            background-color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+        }
+
+        /* Modals */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background-color: rgba(2, 6, 23, 0.72);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            overflow-y: auto;
+        }
+        .modal-card {
+            background-color: #ffffff;
+            border-radius: 1rem;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+            width: 100%;
+            overflow: hidden;
+            margin: auto;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body>
+
+    <!-- Top Navigation & Role Switcher Bar -->
+    <header class="app-header">
+        <div class="max-w-7xl px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand Identity -->
+            <div class="flex items-center gap-3">
+                <div class="brand-logo">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                        <line x1="12" y1="22.08" x2="12" y2="12"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white m-0">AnyThreeD</h1>
+                        <span id="role-badge-pill" class="badge bg-indigo-500/25 text-indigo-200 border border-indigo-400/40" style="font-size: 11px;">
+                            Owner / Admin Mode
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400 hidden sm:block m-0">Multi-Page 3D Print Order, Modelling, Shipment &amp; Auto-Billing Portal</p>
+                </div>
+            </div>
+
+            <!-- Role Switcher & Data Utilities -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Role Switcher Pill -->
+                <div class="role-pill">
+                    <button type="button" id="btn-role-customer" onclick="switchToCustomerMode()" class="role-btn role-btn-inactive">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                        <span>Customer View</span>
+                    </button>
+                    <button type="button" id="btn-role-admin" onclick="requestAdminMode()" class="role-btn role-btn-active-admin">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        <span>Owner / Admin</span>
+                    </button>
+                </div>
+
+                <!-- Admin-only Pin Settings & Backup -->
+                <div id="admin-utility-controls" class="flex items-center gap-1.5">
+                    <button type="button" onclick="openPinSettingsModal()" title="Change Owner PIN" class="btn-ghost-dark">
+                        <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+                        <span class="hidden md:inline">PIN</span>
+                    </button>
+                    <button type="button" onclick="exportFullBackup()" title="Export Full JSON Backup" class="btn-ghost-dark">
+                        <svg class="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        <span class="hidden sm:inline">Backup</span>
+                    </button>
+                    <label title="Restore Backup JSON" class="btn-ghost-dark cursor-pointer">
+                        <svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <span class="hidden sm:inline">Restore</span>
+                        <input type="file" accept=".json" class="hidden" onchange="importFullBackup(event)">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Customer Portal Notice Banner (Shown only in Customer Mode) -->
+    <div id="customer-notice-banner" class="hidden" style="background-color: #e0f2fe; border-bottom: 1px solid #bae6fd;">
+        <div class="max-w-7xl px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs" style="color: #0c4a6e;">
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 shrink-0" style="color: #0284c7;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                <span>
+                    <strong>AnyThreeD Customer Portal:</strong> You can add new model orders, update quantities, reference images, or sizes, and view/download generated bills. Deletion and shipping close controls are restricted to AnyThreeD staff.
+                </span>
+            </div>
+            <button type="button" onclick="copyCustomerPortalLink()" class="px-2.5 py-1 rounded-lg bg-white border font-semibold text-xs" style="border-color: #7dd3fc; color: #0369a1;">
+                Copy Customer Link
+            </button>
+        </div>
+    </div>
+
+    <!-- Order Pages (Batch) Navigation Strip -->
+    <div class="tabs-bar shadow-xs">
+        <div class="max-w-7xl px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
+            <!-- Scrollable Order Page Tabs -->
+            <div id="order-pages-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 flex-1">
+                <!-- Dynamic page tabs rendered here -->
+            </div>
+
+            <!-- Right Fixed Controls: New Order Page + Closed Reference Vault -->
+            <div class="flex items-center gap-2 shrink-0 pl-2" style="border-left: 1px solid #e2e8f0;">
+                <button type="button" onclick="openNewPageModal()" class="btn-primary" style="padding: 0.45rem 0.8rem; font-size: 0.75rem;">
+                    <span>+ New Order Page</span>
+                </button>
+                <button type="button" id="btn-vault-tab" onclick="switchToVaultView()" class="page-tab">
+                    <span>Closed Vault</span>
+                    <span id="vault-count-badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">0</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+
+        <!-- Active Page Header Card -->
+        <div class="card p-4 sm:p-5 space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="flex items-start gap-3.5">
+                    <div id="page-header-icon" class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 id="active-page-title" class="text-lg sm:text-xl font-bold text-slate-900 m-0">Order Set #01</h2>
+                            <span id="active-page-status-badge" class="badge bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                Active Order Page
+                            </span>
+                            <button type="button" id="btn-edit-page-info" onclick="openEditCurrentPageModal()" title="Rename Order Page"
+                                class="text-xs px-2 py-0.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100">
+                                Rename Page
+                            </button>
+                        </div>
+                        <p id="active-page-meta" class="text-xs sm:text-sm text-slate-500 mt-1 mb-0">
+                            Created today
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Page Actions & Generate Bill CTA -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button type="button" id="btn-generate-page-bill" onclick="openGenerateBillModal()" class="btn-emerald">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                        <span>Generate Bill</span>
+                    </button>
+
+                    <button type="button" id="btn-add-order-to-page" onclick="openOrderModal()" class="btn-primary">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <span>Add Model Order</span>
+                    </button>
+
+                    <button type="button" id="btn-delete-page" onclick="confirmDeleteCurrentPage()" title="Delete Order Page"
+                        class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200">
+                        Delete Page
+                    </button>
+                </div>
+            </div>
+
+            <!-- Single Page-Level Customer Name, Order Date, Shipment Date & Tracking ID -->
+            <div id="page-details-bar" class="pt-3.5 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                    <label for="page-customer-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Customer Name
+                    </label>
+                    <input type="text" id="page-customer-input" onchange="updateCurrentPageField('customer', this.value)"
+                        placeholder="Enter customer / client name..." class="w-full font-semibold">
+                </div>
+
+                <div>
+                    <label for="page-order-date-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Order Date (Whole Page)
+                    </label>
+                    <input type="date" id="page-order-date-input" onchange="updateCurrentPageField('orderDate', this.value)"
+                        class="w-full">
+                </div>
+
+                <div>
+                    <label for="page-shipment-date-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Shipment Date (Whole Page)
+                    </label>
+                    <input type="date" id="page-shipment-date-input" onchange="updateCurrentPageField('shipmentDate', this.value)"
+                        class="w-full">
+                </div>
+
+                <div>
+                    <label for="page-tracking-id-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Tracking ID (Whole Page)
+                    </label>
+                    <div class="flex items-center gap-1.5">
+                        <input type="text" id="page-tracking-id-input" onchange="updateCurrentPageField('trackingId', this.value)"
+                            placeholder="e.g., DTDC-99481204" class="w-full font-mono">
+                        <button type="button" id="btn-copy-page-tracking" onclick="copyPageTrackingId()" title="Copy Tracking ID"
+                            class="px-2.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 shrink-0">
+                            Copy
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI Metrics Strip -->
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 m-0">Models / Units</p>
+                <p class="text-xl font-bold text-slate-900 mt-1 mb-0">
+                    <span id="stat-total">0</span>
+                    <span class="text-xs font-medium text-slate-500 ml-1">(<span id="stat-units">0</span> units)</span>
+                </p>
+            </div>
+            <div class="kpi-card">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-amber-600 m-0">In Production</p>
+                <p id="stat-printing" class="text-xl font-bold text-amber-700 mt-1 mb-0">0</p>
+            </div>
+            <div class="kpi-card">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-purple-600 m-0">Finishing / Ready</p>
+                <p id="stat-finishing" class="text-xl font-bold text-purple-700 mt-1 mb-0">0</p>
+            </div>
+            <div class="kpi-card">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-sky-600 m-0">Shipped &amp; Closed</p>
+                <p id="stat-shipped" class="text-xl font-bold text-sky-700 mt-1 mb-0">0</p>
+            </div>
+            <div class="kpi-card" style="background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%); border-color: #a7f3d0;">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 m-0">Page Total Amount</p>
+                <p id="stat-amount" class="text-xl font-extrabold font-mono text-emerald-800 mt-1 mb-0">₹0.00</p>
+            </div>
+        </div>
+
+        <!-- Search & Filter Toolbar -->
+        <div class="card p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+                <input type="text" id="search-input" oninput="renderCurrentView()"
+                    placeholder="Search model number, size, or material notes..."
+                    class="w-full sm:max-w-sm">
+
+                <select id="status-filter" onchange="renderCurrentView()" class="w-full sm:w-52">
+                    <option value="ALL">All Stages</option>
+                    <option value="Placed">Placed</option>
+                    <option value="Ordered">Ordered</option>
+                    <option value="Printing Started">Printing Started</option>
+                    <option value="Printing Done">Printing Done</option>
+                    <option value="Finishing Stage">Finishing Stage</option>
+                    <option value="To Be Shipped">To Be Shipped</option>
+                    <option value="Shipped">Shipped</option>
+                </select>
+            </div>
+
+            <label id="hide-closed-toggle-wrap" class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer select-none">
+                <input type="checkbox" id="hide-closed-checkbox" onchange="renderCurrentView()" class="w-4 h-4 rounded">
+                <span>Hide Closed Orders on this page</span>
+            </label>
+        </div>
+
+        <!-- Orders Table Card -->
+        <div class="card overflow-hidden">
+            <div class="table-wrap">
+                <table class="orders-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 185px;">1. Model Number</th>
+                            <th style="width: 96px;">2. Picture</th>
+                            <th style="min-width: 130px;">3. Size(s)</th>
+                            <th style="width: 80px; text-align: center;">4. Qty</th>
+                            <th style="width: 115px; text-align: right;">5. Unit Price (₹)</th>
+                            <th style="width: 190px;">6. Modelling &amp; Painting</th>
+                            <th style="width: 165px;">7. Status</th>
+                            <th style="width: 135px; text-align: right;">8. Amount</th>
+                            <th style="width: 135px; text-align: right;">9. Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="orders-tbody">
+                        <!-- Order rows injected dynamically -->
+                    </tbody>
+                    <tfoot id="orders-tfoot">
+                        <tr>
+                            <td colspan="3" class="text-xs font-semibold text-slate-600">
+                                <span id="footer-summary-text">Showing 0 models</span>
+                            </td>
+                            <td class="text-center font-mono text-xs font-bold text-slate-900" id="footer-total-qty">
+                                0
+                            </td>
+                            <td colspan="3" class="text-right text-xs font-bold uppercase tracking-wider text-slate-500">
+                                Total Calculated Price (Print + Modelling + Painting):
+                            </td>
+                            <td class="text-right font-mono text-base font-extrabold text-emerald-700" id="footer-total-amount">
+                                ₹0.00
+                            </td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state-box" class="hidden py-14 px-6 text-center">
+                <h3 id="empty-title" class="text-base font-bold text-slate-800 m-0">No orders on this page yet</h3>
+                <p id="empty-subtitle" class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mt-1.5 mb-4">
+                    Click "Add Model Order" to log the first 3D model, quantity, sizes, and pricing for this order set.
+                </p>
+                <button type="button" id="empty-cta-btn" onclick="openOrderModal()" class="btn-primary">
+                    <span>+ Add First Model</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Hidden Inline File Input -->
+    <input type="file" id="inline-pic-input" accept="image/*" class="hidden" onchange="handleInlinePicChange(event)">
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: ADD / EDIT ORDER MODAL                                       -->
+    <!-- ===================================================================== -->
+    <div id="order-modal" class="modal-backdrop hidden">
+        <div class="modal-card" style="max-width: 42rem;">
+            <div class="px-6 py-4 flex items-center justify-between text-white" style="background-color: #0f172a;">
+                <div>
+                    <h3 id="order-modal-title" class="text-base font-bold m-0">Add Model Order</h3>
+                    <p id="order-modal-subtitle" class="text-xs text-slate-400 mt-0.5 mb-0">Fill in model details, quantity, and finishing options</p>
+                </div>
+                <button type="button" onclick="closeOrderModal()" class="text-slate-400 hover:text-white bg-transparent border-none text-lg font-bold">✕</button>
+            </div>
+
+            <form id="order-form" onsubmit="handleSaveOrder(event)" class="p-6 space-y-4">
+                <input type="hidden" id="form-order-id">
+
+                <!-- Model Number & Target Page -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="form-model-number" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                            1. Model Number <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="text" id="form-model-number" required placeholder="e.g., ATD-402-GEAR" class="w-full font-mono">
+                    </div>
+
+                    <div>
+                        <label for="form-page-select" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                            Order Page (Batch)
+                        </label>
+                        <select id="form-page-select" class="w-full"></select>
+                    </div>
+                </div>
+
+                <!-- Picture Upload -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        2. Model Picture
+                    </label>
+                    <div class="flex items-center gap-4 p-3 rounded-xl border border-dashed border-slate-300 bg-slate-50">
+                        <div id="form-pic-preview-box" class="w-16 h-16 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+                            <span class="text-[10px] text-slate-400">No Pic</span>
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
+                                    <span>Choose Image</span>
+                                    <input type="file" id="form-pic-input" accept="image/*" class="hidden" onchange="handleFormPicChange(event)">
+                                </label>
+                                <button type="button" id="form-remove-pic-btn" onclick="clearFormPicture()" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 border border-rose-200">
+                                    Remove
+                                </button>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-1 mb-0">Upload STL render, CAD screenshot, or reference photo (JPG/PNG/WEBP)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sizes (Single or Multiple) -->
+                <div>
+                    <label for="form-size-input" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        3. Size(s) — Single or Multiple <span class="text-rose-500">*</span>
+                    </label>
+                    <div class="flex gap-2">
+                        <input type="text" id="form-size-input" placeholder="e.g., 150mm, 220mm, Large (press Enter or Add)"
+                            onkeydown="handleSizeInputKey(event)" class="flex-1">
+                        <button type="button" onclick="addSizesFromInput()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold">
+                            Add Size
+                        </button>
+                    </div>
+                    <div id="form-sizes-chips" class="flex flex-wrap gap-1.5 mt-2 min-h-[26px]"></div>
+                </div>
+
+                <!-- Quantity, Base Unit Price, Modelling & Painting -->
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-700">4 &amp; 5. Quantity, Modelling &amp; Painting Pricing</span>
+                        <span class="text-xs font-bold text-emerald-700 font-mono">
+                            Line Total: <span id="form-live-total-preview">₹0.00</span>
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="form-quantity" class="block text-xs font-semibold text-slate-700 mb-1">
+                                Quantity (Units) <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="number" id="form-quantity" min="1" step="1" value="1" required oninput="recalculateModalPrice()" class="w-full font-mono">
+                        </div>
+
+                        <div>
+                            <label for="form-unit-price" class="block text-xs font-semibold text-slate-700 mb-1">
+                                Base 3D Print Price / Unit (₹)
+                            </label>
+                            <input type="number" id="form-unit-price" min="0" step="0.01" value="0" oninput="recalculateModalPrice()" class="w-full font-mono">
+                        </div>
+                    </div>
+
+                    <!-- Modelling & Painting Extra Charges -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <div class="p-2.5 rounded-xl bg-white border border-slate-200">
+                            <label class="flex items-center justify-between cursor-pointer select-none">
+                                <span class="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
+                                    <input type="checkbox" id="form-modelling-done" onchange="toggleExtraChargeInput('modelling')" class="w-4 h-4 rounded">
+                                    <span>3D Modelling Done</span>
+                                </span>
+                                <span class="text-[10px] font-semibold text-indigo-600 uppercase">Extra Fee</span>
+                            </label>
+                            <div class="mt-2 flex items-center gap-1.5">
+                                <span class="text-xs font-mono text-slate-400">₹</span>
+                                <input type="number" id="form-modelling-charge" min="0" step="0.01" value="0" disabled oninput="recalculateModalPrice()"
+                                    placeholder="Modelling fee" class="w-full font-mono disabled:opacity-50">
+                            </div>
+                        </div>
+
+                        <div class="p-2.5 rounded-xl bg-white border border-slate-200">
+                            <label class="flex items-center justify-between cursor-pointer select-none">
+                                <span class="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
+                                    <input type="checkbox" id="form-painting-done" onchange="toggleExtraChargeInput('painting')" class="w-4 h-4 rounded">
+                                    <span>Painting / Finishing</span>
+                                </span>
+                                <span class="text-[10px] font-semibold text-amber-600 uppercase">Extra Fee</span>
+                            </label>
+                            <div class="mt-2 flex items-center gap-1.5">
+                                <span class="text-xs font-mono text-slate-400">₹</span>
+                                <input type="number" id="form-painting-charge" min="0" step="0.01" value="0" disabled oninput="recalculateModalPrice()"
+                                    placeholder="Painting fee" class="w-full font-mono disabled:opacity-50">
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-slate-500 m-0">
+                        Formula: <span class="font-mono">(Base Print Price × Qty) + Modelling Fee + Painting Fee</span>
+                    </p>
+                </div>
+
+                <!-- Order Date, Status & Notes -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label for="form-order-date" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                            Order Date <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="date" id="form-order-date" required class="w-full">
+                    </div>
+
+                    <div>
+                        <label for="form-status-select" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                            6. Order Status
+                        </label>
+                        <select id="form-status-select" class="w-full">
+                            <option value="Placed">Placed</option>
+                            <option value="Ordered">Ordered</option>
+                            <option value="Printing Started">Printing Started</option>
+                            <option value="Printing Done">Printing Done</option>
+                            <option value="Finishing Stage">Finishing Stage</option>
+                            <option value="To Be Shipped">To Be Shipped</option>
+                            <option value="Shipped">Shipped</option>
+                        </select>
+                        <p id="customer-status-lock-hint" class="hidden text-[11px] text-slate-400 mt-1 mb-0">Updated by studio.</p>
+                <!-- Order Status & Notes -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="form-status-select" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                            7. Order Status
+                        </label>
+                        <select id="form-status-select" class="w-full">
+                            <option value="Placed">Placed</option>
+                            <option value="Ordered">Ordered</option>
+                            <option value="Printing Started">Printing Started</option>
+                            <option value="Printing Done">Printing Done</option>
+                            <option value="Finishing Stage">Finishing Stage</option>
+                            <option value="To Be Shipped">To Be Shipped</option>
+                            <option value="Shipped">Shipped</option>
+                        </select>
+                        <p id="customer-status-lock-hint" class="hidden text-[11px] text-slate-400 mt-1 mb-0">Updated by studio.</p>
+                    </div>
+
+                    <div>
+                        <label for="form-order-note" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                            Material / Notes
+                        </label>
+                        <input type="text" id="form-order-note" placeholder="e.g., Matte Black PLA" class="w-full">
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2.5">
+                    <button type="button" onclick="closeOrderModal()" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl border border-slate-200 bg-white">
+                        Cancel
+                    </button>
+                    <button type="submit" class="btn-primary">
+                        <span>Save Order</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: SHIP & CLOSE ORDER MODAL                                     -->
+    <!-- ===================================================================== -->
+    <div id="bill-close-modal" class="modal-backdrop hidden">
+        <div class="modal-card" style="max-width: 28rem;">
+            <div class="px-6 py-4 flex items-center justify-between text-white" style="background-color: #064e3b;">
+                <div>
+                    <h3 class="text-base font-bold m-0">Ship &amp; Close Order</h3>
+                    <p id="close-modal-model-label" class="text-xs font-mono text-emerald-200 mt-0.5 mb-0">MDL-000</p>
+                </div>
+                <button type="button" onclick="closeBillModal()" class="text-emerald-200 hover:text-white bg-transparent border-none text-lg font-bold">✕</button>
+            </div>
+
+            <form onsubmit="handleBillAndCloseSubmit(event)" class="p-6 space-y-4">
+                <input type="hidden" id="close-modal-order-id">
+
+                <div class="p-3 rounded-xl text-xs" style="background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;">
+                    Closing this order records the <strong>Shipment Date</strong> &amp; <strong>Tracking ID</strong>, marks it <strong>Shipped &amp; Closed</strong>, and saves it permanently in the <strong>Closed Reference Vault</strong>.
+                </div>
+
+                <div>
+                    <label for="close-shipment-date-input" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Shipment Date <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="date" id="close-shipment-date-input" required class="w-full">
+                </div>
+
+                <div>
+                    <label for="close-tracking-input" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Shipment Tracking ID <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="text" id="close-tracking-input" required placeholder="Enter Courier AWB / Tracking Number" class="w-full font-mono">
+                </div>
+
+                <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2.5">
+                    <button type="button" onclick="closeBillModal()" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl border border-slate-200 bg-white">
+                        Cancel
+                    </button>
+                    <button type="submit" class="btn-emerald">
+                        <span>Ship &amp; Close Order</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2B: AUTO-GENERATED BILL / INVOICE MODAL                         -->
+    <!-- ===================================================================== -->
+    <div id="generated-bill-modal" class="modal-backdrop hidden">
+        <div class="modal-card flex flex-col" style="max-width: 54rem; max-height: 92vh;">
+            <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 text-white shrink-0" style="background-color: #0f172a;">
+                <span id="gen-bill-modal-title" class="text-sm sm:text-base font-bold">AnyThreeD — Generated Invoice</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="printGeneratedBill()" class="btn-emerald" style="padding: 0.4rem 0.75rem; font-size: 0.75rem;">
+                        <span>Print / Save as PDF</span>
+                    </button>
+                    <button type="button" onclick="downloadGeneratedBillHtml()" class="btn-primary" style="padding: 0.4rem 0.75rem; font-size: 0.75rem;">
+                        <span>Download Invoice</span>
+                    </button>
+                    <button type="button" onclick="closeGeneratedBillModal()" class="text-slate-400 hover:text-white bg-transparent border-none text-lg font-bold px-1">✕</button>
+                </div>
+            </div>
+
+            <!-- Invoice Controls -->
+            <div class="bg-slate-50 border-b border-slate-200 px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
+                <div class="flex flex-wrap items-center gap-3">
+                    <label class="flex items-center gap-1.5 font-semibold text-slate-700">
+                        <span>Invoice #:</span>
+                        <input type="text" id="bill-invoice-number" oninput="renderGeneratedBillDocument()" class="font-mono" style="width: 145px;">
+                    </label>
+                    <label class="flex items-center gap-1.5 font-semibold text-slate-700">
+                        <span>Tax / GST (%):</span>
+                        <input type="number" id="bill-tax-rate" min="0" max="100" step="0.5" value="0" oninput="renderGeneratedBillDocument()" class="font-mono" style="width: 75px;">
+                    </label>
+                    <label class="flex items-center gap-1.5 font-semibold text-slate-700">
+                        <span>Shipping / Extra (₹):</span>
+                        <input type="number" id="bill-shipping-fee" min="0" step="1" value="0" oninput="renderGeneratedBillDocument()" class="font-mono" style="width: 90px;">
+                    </label>
+                </div>
+                <span class="text-[11px] text-slate-500">Auto-calculated from order line items</span>
+            </div>
+
+            <!-- Printable Invoice Preview -->
+            <div class="flex-1 overflow-y-auto p-4 sm:p-8" style="background-color: #e2e8f0;">
+                <div id="printable-invoice-sheet" class="bg-white max-w-3xl mx-auto rounded-xl shadow-md border border-slate-200 p-6 sm:p-10 text-slate-900">
+                    <!-- Invoice HTML injected dynamically -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: NEW / EDIT ORDER PAGE (BATCH) MODAL                          -->
+    <!-- ===================================================================== -->
+    <div id="page-modal" class="modal-backdrop hidden">
+        <div class="modal-card" style="max-width: 28rem;">
+            <div class="px-6 py-4 flex items-center justify-between text-white" style="background-color: #0f172a;">
+                <h3 id="page-modal-title" class="text-base font-bold m-0">Start New Order Page</h3>
+                <button type="button" onclick="closePageModal()" class="text-slate-400 hover:text-white bg-transparent border-none text-lg font-bold">✕</button>
+            </div>
+            <form onsubmit="handleSavePage(event)" class="p-6 space-y-4">
+                <input type="hidden" id="form-edit-page-id">
+                <div>
+                    <label for="form-page-name" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Order Page / Batch Name <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="text" id="form-page-name" required placeholder="e.g., Order Set #02 — Dec Batch" class="w-full">
+                </div>
+                <div>
+                    <label for="form-page-customer" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Customer / Client Name
+                    </label>
+                    <input type="text" id="form-page-customer" placeholder="e.g., Acme Robotics Pvt Ltd" class="w-full">
+                </div>
+                <div class="pt-2 border-t border-slate-200 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closePageModal()" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl border border-slate-200 bg-white">
+                        Cancel
+                    </button>
+                    <button type="submit" class="btn-primary">
+                        Save Page
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 4: IMAGE LIGHTBOX PREVIEW MODAL                                 -->
+    <!-- ===================================================================== -->
+    <div id="preview-modal" class="modal-backdrop hidden">
+        <div class="modal-card flex flex-col" style="max-width: 48rem; max-height: 90vh;">
+            <div class="px-5 py-3.5 flex items-center justify-between text-white shrink-0" style="background-color: #0f172a;">
+                <span id="preview-modal-title" class="text-sm font-bold truncate">Model Preview</span>
+                <div class="flex items-center gap-2">
+                    <a id="preview-download-btn" href="#" download="model.jpg" class="btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.75rem; text-decoration: none;">
+                        Download
+                    </a>
+                    <button type="button" onclick="closePreviewModal()" class="text-slate-400 hover:text-white bg-transparent border-none text-lg font-bold px-1">✕</button>
+                </div>
+            </div>
+            <div id="preview-modal-body" class="flex-1 overflow-auto p-6 flex items-center justify-center bg-slate-100"></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 5: OWNER / ADMIN PIN UNLOCK MODAL                               -->
+    <!-- ===================================================================== -->
+    <div id="admin-pin-modal" class="modal-backdrop hidden">
+        <div class="modal-card" style="max-width: 24rem;">
+            <div class="px-5 py-4 flex items-center justify-between text-white" style="background-color: #1e1b4b;">
+                <h3 class="text-base font-bold m-0">Owner / Admin Access</h3>
+                <button type="button" onclick="closeModal('admin-pin-modal')" class="text-indigo-200 hover:text-white bg-transparent border-none text-lg font-bold">✕</button>
+            </div>
+            <form onsubmit="verifyAdminPin(event)" class="p-6 space-y-4">
+                <p class="text-xs text-slate-600 m-0">
+                    Enter your Owner PIN to unlock shipment updates, closing orders, and delete permissions. <span class="text-slate-400">(Default PIN: <strong>1234</strong>)</span>
+                </p>
+                <input type="password" id="admin-pin-input" maxlength="8" required placeholder="••••"
+                    class="w-full text-center tracking-widest font-mono text-lg">
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('admin-pin-modal')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl border border-slate-200 bg-white">
+                        Cancel
+                    </button>
+                    <button type="submit" class="btn-primary" style="font-size: 0.75rem;">
+                        Unlock Owner Mode
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 6: CHANGE OWNER PIN MODAL                                       -->
+    <!-- ===================================================================== -->
+    <div id="change-pin-modal" class="modal-backdrop hidden">
+        <div class="modal-card" style="max-width: 24rem;">
+            <div class="px-5 py-4 flex items-center justify-between text-white" style="background-color: #0f172a;">
+                <h3 class="text-base font-bold m-0">Change Owner PIN</h3>
+                <button type="button" onclick="closeModal('change-pin-modal')" class="text-slate-400 hover:text-white bg-transparent border-none text-lg font-bold">✕</button>
+            </div>
+            <form onsubmit="handleSaveNewPin(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">New Owner PIN (4–8 digits)</label>
+                    <input type="password" id="new-pin-input" minlength="4" maxlength="8" required placeholder="Enter new PIN" class="w-full font-mono text-center tracking-widest">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('change-pin-modal')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl border border-slate-200 bg-white">
+                        Cancel
+                    </button>
+                    <button type="submit" class="btn-primary" style="font-size: 0.75rem;">
+                        Save PIN
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 7: CUSTOM CONFIRMATION DIALOG                                   -->
+    <!-- ===================================================================== -->
+    <div id="confirm-modal" class="modal-backdrop hidden">
+        <div class="modal-card p-6 space-y-4" style="max-width: 24rem;">
+            <div>
+                <h3 id="confirm-title" class="text-base font-bold text-slate-900 m-0">Confirm Action</h3>
+                <p id="confirm-message" class="text-xs text-slate-600 mt-1 mb-0">Are you sure you want to proceed?</p>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeModal('confirm-modal')" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl border border-slate-200 bg-white">
+                    Cancel
+                </button>
+                <button type="button" id="confirm-proceed-btn" class="px-4 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white rounded-xl border-none">
+                    Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" style="position: fixed; bottom: 1.25rem; right: 1.25rem; z-index: 60; display: flex; flex-direction: column; gap: 0.5rem;"></div>
+
+    <!-- ===================================================================== -->
+    <!-- APPLICATION LOGIC (IndexedDB Storage, Pricing, Roles & Invoice Gen)   -->
+    <!-- ===================================================================== -->
+    <script>
+        const DB_NAME = 'AnyThreeDOrderPortalDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'studioState';
+        const STATE_KEY = 'mainData';
+
+        const STATUS_STYLES = {
+            'Placed':           { bg: '#f1f5f9', text: '#334155', border: '#cbd5e1' },
+            'Ordered':          { bg: '#e0f2fe', text: '#0369a1', border: '#bae6fd' },
+            'Printing Started': { bg: '#fef3c7', text: '#b45309', border: '#fde68a' },
+            'Printing Done':    { bg: '#e0e7ff', text: '#4338ca', border: '#c7d2fe' },
+            'Finishing Stage':  { bg: '#f3e8ff', text: '#7e22ce', border: '#e9d5ff' },
+            'To Be Shipped':    { bg: '#ffedd5', text: '#c2410c', border: '#fed7aa' },
+            'Shipped':          { bg: '#d1fae5', text: '#047857', border: '#a7f3d0' }
+        };
+
+        let dbInstance = null;
+        let currentRole = 'admin';
+        let activeView = 'page';
+        let activePageId = null;
+
+        let appData = {
+            adminPin: '1234',
+            pages: [],
+            orders: []
+        };
+
+        let tempFormSizes = [];
+        let tempFormPicDataUrl = '';
+        let inlineTargetOrderId = null;
+        let pendingConfirmCallback = null;
+        let currentBillScopeOrderId = null;
+
+        // ---------------------------------------------------------------------
+        // 1. IndexedDB Persistence Layer
+        // ---------------------------------------------------------------------
+        function openDatabase() {
+            return new Promise((resolve) => {
+                if (!window.indexedDB) {
+                    resolve(null);
+                    return;
+                }
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        db.createObjectStore(STORE_NAME);
+                    }
+                };
+                request.onsuccess = (event) => resolve(event.target.result);
+                request.onerror = () => resolve(null);
+            });
+        }
+
+        async function loadStateFromStorage() {
+            dbInstance = await openDatabase();
+            if (dbInstance) {
+                return new Promise((resolve) => {
+                    try {
+                        const tx = dbInstance.transaction(STORE_NAME, 'readonly');
+                        const store = tx.objectStore(STORE_NAME);
+                        const req = store.get(STATE_KEY);
+                        req.onsuccess = () => resolve(req.result || null);
+                        req.onerror = () => resolve(null);
+                    } catch (e) {
+                        resolve(null);
+                    }
+                });
+            }
+            try {
+                const raw = localStorage.getItem('anythreed_fallback_v1');
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function saveStateToStorage() {
+            if (dbInstance) {
+                return new Promise((resolve) => {
+                    try {
+                        const tx = dbInstance.transaction(STORE_NAME, 'readwrite');
+                        const store = tx.objectStore(STORE_NAME);
+                        store.put(appData, STATE_KEY);
+                        tx.oncomplete = () => resolve();
+                        tx.onerror = () => resolve();
+                    } catch (e) {
+                        resolve();
+                    }
+                });
+            }
+            try {
+                localStorage.setItem('anythreed_fallback_v1', JSON.stringify(appData));
+            } catch (e) {
+                showToast('Browser storage limit reached. Please export a JSON backup.', 'error');
+            }
+        }
+
+        function getTodayIsoDate() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function formatDisplayDate(isoOrStr) {
+            if (!isoOrStr) return '';
+            if (/^\d{4}-\d{2}-\d{2}$/.test(isoOrStr)) {
+                const [y, m, d] = isoOrStr.split('-').map(Number);
+                const dt = new Date(y, m - 1, d);
+                return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+            }
+            return isoOrStr;
+        }
+
+        function createDefaultSeedData() {
+            const defaultPageId = 'page_' + Date.now();
+            const todayIso = getTodayIsoDate();
+            const todayDisplay = formatDisplayDate(todayIso);
+            return {
+                adminPin: '1234',
+                pages: [
+                    {
+                        id: defaultPageId,
+                        name: 'Order Set #01',
+                        customer: 'General / Walk-in Batch',
+                        orderDate: todayIso,
+                        shipmentDate: '',
+                        trackingId: '',
+                        createdAt: todayDisplay
+                    }
+                ],
+                orders: [
+                    {
+                        id: 'ord_' + (Date.now() + 1),
+                        pageId: defaultPageId,
+                        modelNumber: 'ATD-101-GEAR',
+                        picture: '',
+                        sizes: ['120mm', '180mm'],
+                        quantity: 2,
+                        unitPrice: 450,
+                        modellingDone: true,
+                        modellingCharge: 300,
+                        paintingDone: false,
+                        paintingCharge: 0,
+                        status: 'Printing Started',
+                        note: 'Tough PLA — Matte Black',
+                        closed: false,
+                        closedAt: null,
+                        createdAt: todayDisplay
+                    },
+                    {
+                        id: 'ord_' + (Date.now() + 2),
+                        pageId: defaultPageId,
+                        modelNumber: 'ATD-204-ENCL',
+                        picture: '',
+                        sizes: ['250mm'],
+                        quantity: 1,
+                        unitPrice: 850,
+                        modellingDone: false,
+                        modellingCharge: 0,
+                        paintingDone: true,
+                        paintingCharge: 250,
+                        status: 'Shipped',
+                        note: 'PETG — Industrial Grey + Matte Coat',
+                        closed: false,
+                        closedAt: null,
+                        createdAt: todayDisplay
+                    }
+                ]
+            };
+        }
+
+        function calculateOrderTotal(order) {
+            const qty = Math.max(1, parseInt(order.quantity, 10) || 1);
+            const unitPrice = parseFloat(order.unitPrice) || 0;
+            const modellingFee = order.modellingDone ? (parseFloat(order.modellingCharge) || 0) : 0;
+            const paintingFee = order.paintingDone ? (parseFloat(order.paintingCharge) || 0) : 0;
+            return (unitPrice * qty) + modellingFee + paintingFee;
+        }
+
+        function formatCurrency(amount) {
+            const val = Number(amount) || 0;
+            return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        // ---------------------------------------------------------------------
+        // 2. Role Management (Owner / Admin vs Customer View)
+        // ---------------------------------------------------------------------
+        function applyRoleUI() {
+            const isAdmin = currentRole === 'admin';
+            const badge = document.getElementById('role-badge-pill');
+            const btnCustomer = document.getElementById('btn-role-customer');
+            const btnAdmin = document.getElementById('btn-role-admin');
+            const adminUtils = document.getElementById('admin-utility-controls');
+            const customerBanner = document.getElementById('customer-notice-banner');
+
+            if (isAdmin) {
+                badge.textContent = 'Owner / Admin Mode';
+                badge.style.backgroundColor = 'rgba(99, 102, 241, 0.25)';
+                badge.style.color = '#c7d2fe';
+                badge.style.borderColor = 'rgba(129, 140, 248, 0.4)';
+
+                btnAdmin.className = 'role-btn role-btn-active-admin';
+                btnCustomer.className = 'role-btn role-btn-inactive';
+                adminUtils.classList.remove('hidden');
+                customerBanner.classList.add('hidden');
+            } else {
+                badge.textContent = 'Customer Portal Mode';
+                badge.style.backgroundColor = 'rgba(14, 165, 233, 0.25)';
+                badge.style.color = '#bae6fd';
+                badge.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+
+                btnCustomer.className = 'role-btn role-btn-active-customer';
+                btnAdmin.className = 'role-btn role-btn-inactive';
+                adminUtils.classList.add('hidden');
+                customerBanner.classList.remove('hidden');
+            }
+
+            renderPageTabs();
+            renderCurrentView();
+        }
+
+        function switchToCustomerMode() {
+            if (currentRole === 'customer') return;
+            currentRole = 'customer';
+            applyRoleUI();
+            showToast('Switched to Customer View (Delete & Close controls locked)', 'info');
+        }
+
+        function requestAdminMode() {
+            if (currentRole === 'admin') return;
+            document.getElementById('admin-pin-input').value = '';
+            openModal('admin-pin-modal');
+            setTimeout(() => document.getElementById('admin-pin-input').focus(), 100);
+        }
+
+        function verifyAdminPin(event) {
+            event.preventDefault();
+            const entered = document.getElementById('admin-pin-input').value.trim();
+            if (entered === (appData.adminPin || '1234')) {
+                currentRole = 'admin';
+                closeModal('admin-pin-modal');
+                applyRoleUI();
+                showToast('Owner / Admin Mode unlocked', 'success');
+            } else {
+                showToast('Incorrect Owner PIN', 'error');
+            }
+        }
+
+        function openPinSettingsModal() {
+            if (currentRole !== 'admin') return;
+            document.getElementById('new-pin-input').value = '';
+            openModal('change-pin-modal');
+        }
+
+        async function handleSaveNewPin(event) {
+            event.preventDefault();
+            const newPin = document.getElementById('new-pin-input').value.trim();
+            if (newPin.length < 4) {
+                showToast('PIN must be at least 4 characters', 'error');
+                return;
+            }
+            appData.adminPin = newPin;
+            await saveStateToStorage();
+            closeModal('change-pin-modal');
+            showToast('Owner PIN updated successfully', 'success');
+        }
+
+        function copyCustomerPortalLink() {
+            const url = new URL(window.location.href);
+            url.searchParams.set('role', 'customer');
+            copyTextValue(url.toString(), 'Customer portal link copied!');
+        }
+
+        // ---------------------------------------------------------------------
+        // 3. Order Pages (Batches) Navigation
+        // ---------------------------------------------------------------------
+        function renderPageTabs() {
+            const container = document.getElementById('order-pages-tabs');
+            container.innerHTML = '';
+
+            appData.pages.forEach(page => {
+                const pageOrders = appData.orders.filter(o => o.pageId === page.id);
+                const openCount = pageOrders.filter(o => !o.closed).length;
+                const isSelected = activeView === 'page' && activePageId === page.id;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => {
+                    activeView = 'page';
+                    activePageId = page.id;
+                    renderPageTabs();
+                    renderCurrentView();
+                };
+                btn.className = isSelected ? 'page-tab page-tab-active' : 'page-tab';
+                btn.innerHTML = `
+                    <span>${escapeHtml(page.name)}</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold" style="${isSelected ? 'background: rgba(255,255,255,0.2); color: #fff;' : 'background: #e2e8f0; color: #334155;'}">
+                        ${openCount}/${pageOrders.length}
+                    </span>
+                `;
+                container.appendChild(btn);
+            });
+
+            const closedTotal = appData.orders.filter(o => o.closed).length;
+            document.getElementById('vault-count-badge').textContent = closedTotal;
+
+            const vaultBtn = document.getElementById('btn-vault-tab');
+            vaultBtn.className = activeView === 'vault' ? 'page-tab vault-tab-active' : 'page-tab';
+        }
+
+        function switchToVaultView() {
+            activeView = 'vault';
+            renderPageTabs();
+            renderCurrentView();
+        }
+
+        function openNewPageModal() {
+            document.getElementById('page-modal-title').textContent = 'Start New Order Page';
+            document.getElementById('form-edit-page-id').value = '';
+            document.getElementById('form-page-name').value = `Order Set #0${appData.pages.length + 1}`;
+            document.getElementById('form-page-customer').value = '';
+            openModal('page-modal');
+            setTimeout(() => document.getElementById('form-page-name').focus(), 100);
+        }
+
+        function openEditCurrentPageModal() {
+            const page = appData.pages.find(p => p.id === activePageId);
+            if (!page) return;
+            document.getElementById('page-modal-title').textContent = 'Edit Order Page Details';
+            document.getElementById('form-edit-page-id').value = page.id;
+            document.getElementById('form-page-name').value = page.name;
+            document.getElementById('form-page-customer').value = page.customer || '';
+            openModal('page-modal');
+        }
+
+        function closePageModal() {
+            closeModal('page-modal');
+        }
+
+        async function handleSavePage(event) {
+            event.preventDefault();
+            const editId = document.getElementById('form-edit-page-id').value;
+            const name = document.getElementById('form-page-name').value.trim();
+            const customer = document.getElementById('form-page-customer').value.trim() || 'Walk-in Customer';
+            if (!name) return;
+
+            if (editId) {
+                const page = appData.pages.find(p => p.id === editId);
+                if (page) {
+                    page.name = name;
+                    page.customer = customer;
+                }
+                showToast('Order page updated', 'success');
+            } else {
+                const newPageId = 'page_' + Date.now();
+                const todayIso = getTodayIsoDate();
+                const today = formatDisplayDate(todayIso);
+                appData.pages.push({
+                    id: newPageId,
+                    name,
+                    customer,
+                    orderDate: todayIso,
+                    shipmentDate: '',
+                    trackingId: '',
+                    createdAt: today
+                });
+                activeView = 'page';
+                activePageId = newPageId;
+                showToast(`Created new order page "${name}"`, 'success');
+            }
+
+            await saveStateToStorage();
+            closePageModal();
+            renderPageTabs();
+            renderCurrentView();
+        }
+
+        async function updateCurrentPageField(field, rawValue) {
+            const page = appData.pages.find(p => p.id === activePageId);
+            if (!page) return;
+            const val = typeof rawValue === 'string' ? rawValue.trim() : rawValue;
+            page[field] = val;
+            await saveStateToStorage();
+
+            const labels = {
+                customer: 'Customer name updated',
+                orderDate: 'Page order date saved',
+                shipmentDate: 'Page shipment date saved',
+                trackingId: 'Page tracking ID saved'
+            };
+            showToast(labels[field] || 'Page details updated', 'success');
+        }
+
+        function copyPageTrackingId() {
+            const val = document.getElementById('page-tracking-id-input').value.trim();
+            if (!val) {
+                showToast('No tracking ID entered on this page yet', 'info');
+                return;
+            }
+            copyTextValue(val, 'Tracking ID copied!');
+        }
+
+        function confirmDeleteCurrentPage() {
+            if (currentRole !== 'admin') return;
+            if (appData.pages.length <= 1) {
+                showToast('At least one order page must remain active.', 'error');
+                return;
+            }
+            const page = appData.pages.find(p => p.id === activePageId);
+            if (!page) return;
+
+            openConfirmDialog(
+                'Delete Order Page?',
+                `This will permanently delete "${page.name}" and all unclosed orders inside it. Closed orders will remain safely in the Reference Vault.`,
+                async () => {
+                    appData.orders.forEach(o => {
+                        if (o.pageId === page.id && o.closed) {
+                            o.archivedPageName = page.name;
+                            o.archivedCustomer = page.customer;
+                            o.archivedOrderDate = page.orderDate;
+                            o.archivedShipmentDate = page.shipmentDate;
+                            o.archivedTrackingId = page.trackingId;
+                            o.pageId = 'archived';
+                        }
+                    });
+                    appData.orders = appData.orders.filter(o => o.pageId !== page.id);
+                    appData.pages = appData.pages.filter(p => p.id !== page.id);
+                    activePageId = appData.pages[0].id;
+
+                    await saveStateToStorage();
+                    renderPageTabs();
+                    renderCurrentView();
+                    showToast('Order page deleted', 'info');
+                }
+            );
+        }
+
+        // ---------------------------------------------------------------------
+        // 4. Main View & Table Rendering
+        // ---------------------------------------------------------------------
+        function renderCurrentView() {
+            const isAdmin = currentRole === 'admin';
+            const titleEl = document.getElementById('active-page-title');
+            const statusBadgeEl = document.getElementById('active-page-status-badge');
+            const metaEl = document.getElementById('active-page-meta');
+            const pageDetailsBar = document.getElementById('page-details-bar');
+
+            const btnAddOrder = document.getElementById('btn-add-order-to-page');
+            const btnEditPage = document.getElementById('btn-edit-page-info');
+            const btnDeletePage = document.getElementById('btn-delete-page');
+            const hideClosedWrap = document.getElementById('hide-closed-toggle-wrap');
+
+            let sourceOrders = [];
+
+            if (activeView === 'vault') {
+                titleEl.textContent = 'Closed & Shipped Reference Vault';
+                statusBadgeEl.textContent = 'Permanent Archive';
+                statusBadgeEl.style.backgroundColor = '#ecfdf5';
+                statusBadgeEl.style.color = '#047857';
+                statusBadgeEl.style.borderColor = '#a7f3d0';
+                metaEl.textContent = 'All completed, shipped, and closed orders across all AnyThreeD pages saved for future reference.';
+
+                pageDetailsBar.classList.add('hidden');
+                btnAddOrder.classList.add('hidden');
+                btnEditPage.classList.add('hidden');
+                btnDeletePage.classList.add('hidden');
+                hideClosedWrap.classList.add('hidden');
+
+                sourceOrders = appData.orders.filter(o => o.closed);
+            } else {
+                const currentPage = appData.pages.find(p => p.id === activePageId) || appData.pages[0];
+                if (!currentPage) return;
+                activePageId = currentPage.id;
+
+                titleEl.textContent = currentPage.name;
+                statusBadgeEl.textContent = 'Active Order Page';
+                statusBadgeEl.style.backgroundColor = '#eef2ff';
+                statusBadgeEl.style.color = '#4338ca';
+                statusBadgeEl.style.borderColor = '#c7d2fe';
+                metaEl.textContent = `Page created ${currentPage.createdAt}`;
+
+                pageDetailsBar.classList.remove('hidden');
+
+                // Populate single page-level fields
+                const custInput = document.getElementById('page-customer-input');
+                const ordDateInput = document.getElementById('page-order-date-input');
+                const shipDateInput = document.getElementById('page-shipment-date-input');
+                const trackInput = document.getElementById('page-tracking-id-input');
+
+                custInput.value = currentPage.customer || '';
+                ordDateInput.value = currentPage.orderDate || '';
+                shipDateInput.value = currentPage.shipmentDate || '';
+                trackInput.value = currentPage.trackingId || '';
+
+                // Customer can customize Customer Name & Order Date; Shipment Date & Tracking ID are Admin-only
+                shipDateInput.disabled = !isAdmin;
+                trackInput.disabled = !isAdmin;
+
+                btnAddOrder.classList.remove('hidden');
+                btnEditPage.classList.remove('hidden');
+                hideClosedWrap.classList.remove('hidden');
+                if (isAdmin) {
+                    btnDeletePage.classList.remove('hidden');
+                } else {
+                    btnDeletePage.classList.add('hidden');
+                }
+
+                sourceOrders = appData.orders.filter(o => o.pageId === currentPage.id);
+            }
+
+            // Metrics Strip
+            const totalUnitsAll = sourceOrders.reduce((acc, o) => acc + Math.max(1, parseInt(o.quantity, 10) || 1), 0);
+            const totalAmountAll = sourceOrders.reduce((acc, o) => acc + calculateOrderTotal(o), 0);
+
+            document.getElementById('stat-total').textContent = sourceOrders.length;
+            document.getElementById('stat-units').textContent = totalUnitsAll;
+            document.getElementById('stat-printing').textContent = sourceOrders.filter(o => ['Placed', 'Ordered', 'Printing Started'].includes(o.status)).length;
+            document.getElementById('stat-finishing').textContent = sourceOrders.filter(o => ['Printing Done', 'Finishing Stage', 'To Be Shipped'].includes(o.status)).length;
+            document.getElementById('stat-shipped').textContent = sourceOrders.filter(o => o.status === 'Shipped' || o.closed).length;
+            document.getElementById('stat-amount').textContent = formatCurrency(totalAmountAll);
+
+            // Search & Filter
+            const query = document.getElementById('search-input').value.trim().toLowerCase();
+            const stageFilter = document.getElementById('status-filter').value;
+            const hideClosed = activeView === 'page' && document.getElementById('hide-closed-checkbox').checked;
+
+            let orders = sourceOrders.filter(order => {
+                if (hideClosed && order.closed) return false;
+                if (stageFilter !== 'ALL' && order.status !== stageFilter) return false;
+                if (query) {
+                    const pageObj = appData.pages.find(p => p.id === order.pageId);
+                    const matchModel = (order.modelNumber || '').toLowerCase().includes(query);
+                    const matchSize = (order.sizes || []).some(s => s.toLowerCase().includes(query));
+                    const matchNote = (order.note || '').toLowerCase().includes(query);
+                    const matchCustomer = ((pageObj && pageObj.customer) || order.archivedCustomer || '').toLowerCase().includes(query);
+                    const matchTrack = ((pageObj && pageObj.trackingId) || order.archivedTrackingId || order.trackingId || '').toLowerCase().includes(query);
+                    if (!matchModel && !matchSize && !matchNote && !matchCustomer && !matchTrack) return false;
+                }
+                return true;
+            });
+
+            const tbody = document.getElementById('orders-tbody');
+            const tfoot = document.getElementById('orders-tfoot');
+            const emptyBox = document.getElementById('empty-state-box');
+            tbody.innerHTML = '';
+
+            if (orders.length === 0) {
+                tfoot.classList.add('hidden');
+                emptyBox.classList.remove('hidden');
+                if (activeView === 'vault') {
+                    document.getElementById('empty-title').textContent = 'No closed orders in the vault yet';
+                    document.getElementById('empty-subtitle').textContent = 'When an order is shipped, click "Close" to archive it here for future reference.';
+                    document.getElementById('empty-cta-btn').classList.add('hidden');
+                } else {
+                    document.getElementById('empty-title').textContent = 'No matching orders on this page';
+                    document.getElementById('empty-subtitle').textContent = 'Add a new 3D model order or adjust your active search and stage filters.';
+                    document.getElementById('empty-cta-btn').classList.remove('hidden');
+                }
+                return;
+            }
+
+            tfoot.classList.remove('hidden');
+            emptyBox.classList.add('hidden');
+
+            let visibleTotalQty = 0;
+            let visibleTotalAmount = 0;
+
+            orders.forEach(order => {
+                const qty = Math.max(1, parseInt(order.quantity, 10) || 1);
+                const unitPrice = parseFloat(order.unitPrice) || 0;
+                const modFee = order.modellingDone ? (parseFloat(order.modellingCharge) || 0) : 0;
+                const paintFee = order.paintingDone ? (parseFloat(order.paintingCharge) || 0) : 0;
+                const lineTotal = calculateOrderTotal(order);
+
+                visibleTotalQty += qty;
+                visibleTotalAmount += lineTotal;
+
+                const tr = document.createElement('tr');
+                if (order.closed) tr.className = 'row-closed';
+
+                const pageObj = appData.pages.find(p => p.id === order.pageId);
+                const vaultCustomer = (pageObj && pageObj.customer) || order.archivedCustomer || '';
+                const vaultTrack = (pageObj && pageObj.trackingId) || order.archivedTrackingId || order.trackingId || '';
+                const vaultShipDate = (pageObj && pageObj.shipmentDate) || order.archivedShipmentDate || order.shipmentDate || '';
+
+                const vaultMetaHtml = activeView === 'vault'
+                    ? `<div class="mt-1.5 space-y-1">
+                        <div class="flex flex-wrap items-center gap-1">
+                            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold">${escapeHtml(pageObj ? pageObj.name : (order.archivedPageName || 'Archived Set'))}</span>
+                            ${vaultCustomer ? `<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-semibold">${escapeHtml(vaultCustomer)}</span>` : ''}
+                        </div>
+                        ${(vaultShipDate || vaultTrack) ? `<div class="text-[10px] font-mono text-slate-500">${vaultShipDate ? 'Shipped: ' + escapeHtml(formatDisplayDate(vaultShipDate)) : ''} ${vaultTrack ? '• AWB: ' + escapeHtml(vaultTrack) : ''}</div>` : ''}
+                       </div>`
+                    : '';
+
+                // 1. Model Number
+                const col1 = `
+                    <td>
+                        <div class="font-mono font-bold text-slate-900 text-sm">${escapeHtml(order.modelNumber)}</div>
+                        ${order.note ? `<div class="text-xs text-slate-500 mt-0.5">${escapeHtml(order.note)}</div>` : ''}
+                        ${vaultMetaHtml}
+                    </td>
+                `;
+
+                // 2. Picture
+                let picHtml = '';
+                if (order.picture) {
+                    picHtml = `
+                        <div class="flex items-center gap-1.5">
+                            <img src="${order.picture}" alt="${escapeHtml(order.modelNumber)}" onclick="previewImage('${order.id}')"
+                                style="width: 48px; height: 48px; object-fit: cover; border-radius: 0.625rem; border: 1px solid #cbd5e1; cursor: pointer;">
+                            ${!order.closed ? `
+                                <button type="button" onclick="triggerInlinePicUpload('${order.id}')" title="Replace Picture"
+                                    class="px-1.5 py-1 text-[10px] font-semibold text-slate-600 bg-slate-100 rounded border border-slate-200">
+                                    Edit
+                                </button>
+                            ` : ''}
+                        </div>
+                    `;
+                } else {
+                    picHtml = !order.closed
+                        ? `<button type="button" onclick="triggerInlinePicUpload('${order.id}')"
+                            class="px-2.5 py-1.5 rounded-lg border border-dashed border-slate-300 text-slate-600 hover:bg-indigo-50 text-xs font-semibold bg-white">
+                            + Photo
+                           </button>`
+                        : `<span class="text-xs text-slate-400 italic">No image</span>`;
+                }
+                const col2 = `<td>${picHtml}</td>`;
+
+                // 3. Size(s)
+                const sizesHtml = (order.sizes || []).map(sz => `<span class="size-chip">${escapeHtml(sz)}</span>`).join('');
+                const col3 = `<td><div class="flex flex-wrap">${sizesHtml || '<span class="text-xs text-slate-400">—</span>'}</div></td>`;
+
+                // 4. Quantity
+                const col4 = `
+                    <td style="text-align: center;">
+                        ${!order.closed
+                            ? `<input type="number" min="1" step="1" value="${qty}" onchange="updateOrderQuantity('${order.id}', this.value)"
+                                class="font-mono font-bold text-center" style="width: 62px; padding: 0.35rem;">`
+                            : `<span class="font-mono font-bold text-sm text-slate-900">${qty}</span>`
+                        }
+                    </td>
+                `;
+
+                // 5. Unit Price Input per Model
+                const col5 = `
+                    <td style="text-align: right;">
+                        ${!order.closed
+                            ? `<div class="inline-flex items-center justify-end gap-1">
+                                <span class="text-xs font-mono text-slate-400">₹</span>
+                                <input type="number" min="0" step="0.01" value="${unitPrice}"
+                                    onchange="updateOrderUnitPrice('${order.id}', this.value)"
+                                    title="Base Unit Price per item"
+                                    class="font-mono font-semibold text-right" style="width: 84px; padding: 0.35rem 0.45rem;">
+                               </div>`
+                            : `<span class="font-mono font-semibold text-xs text-slate-700">${formatCurrency(unitPrice)}</span>`
+                        }
+                    </td>
+                `;
+
+                // 6. Modelling & Painting Status + Charges
+                const modBadge = order.modellingDone
+                    ? `<span class="badge" style="background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; font-size: 11px;">✓ Modelling (+${formatCurrency(modFee)})</span>`
+                    : `<span class="badge" style="background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; font-size: 11px;">✕ No Modelling</span>`;
+
+                const paintBadge = order.paintingDone
+                    ? `<span class="badge" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; font-size: 11px;">✓ Painting (+${formatCurrency(paintFee)})</span>`
+                    : `<span class="badge" style="background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; font-size: 11px;">✕ No Painting</span>`;
+
+                const col6 = `
+                    <td>
+                        <div class="flex flex-col gap-1 items-start">
+                            ${modBadge}
+                            ${paintBadge}
+                        </div>
+                    </td>
+                `;
+
+                // 7. Status
+                const st = STATUS_STYLES[order.status] || STATUS_STYLES['Placed'];
+                let col7 = '';
+                if (order.closed) {
+                    col7 = `
+                        <td>
+                            <span class="badge" style="background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7;">
+                                ✓ Shipped &amp; Closed
+                            </span>
+                            ${order.closedAt ? `<div class="text-[11px] text-slate-500 mt-1">Closed: ${escapeHtml(order.closedAt)}</div>` : ''}
+                        </td>
+                    `;
+                } else if (isAdmin) {
+                    const options = Object.keys(STATUS_STYLES).map(s =>
+                        `<option value="${s}" ${order.status === s ? 'selected' : ''}>${s}</option>`
+                    ).join('');
+                    col7 = `
+                        <td>
+                            <select onchange="updateOrderStatus('${order.id}', this.value)"
+                                style="background-color: ${st.bg}; color: ${st.text}; border-color: ${st.border}; font-weight: 700; font-size: 12px; width: 100%;">
+                                ${options}
+                            </select>
+                        </td>
+                    `;
+                } else {
+                    col7 = `
+                        <td>
+                            <span class="badge" style="background-color: ${st.bg}; color: ${st.text}; border: 1px solid ${st.border};">
+                                ${escapeHtml(order.status)}
+                            </span>
+                        </td>
+                    `;
+                }
+
+                // 8. Calculated Amount
+                const col8 = `
+                    <td style="text-align: right;">
+                        <div class="font-mono font-extrabold text-sm text-slate-900">${formatCurrency(lineTotal)}</div>
+                        <div class="text-[10px] font-mono text-slate-500 mt-0.5">
+                            ${qty} &times; ${formatCurrency(unitPrice)}${(modFee + paintFee) > 0 ? ` + ${formatCurrency(modFee + paintFee)}` : ''}
+                        </div>
+                    </td>
+                `;
+
+                // 9. Actions
+                let actionsHtml = '<div class="flex items-center justify-end gap-1.5 flex-wrap">';
+                if (order.closed) {
+                    actionsHtml += `
+                        <button type="button" onclick="openGenerateBillModal('${order.id}')" title="Generate Invoice"
+                            class="px-2.5 py-1 rounded-lg text-xs font-bold text-emerald-800 bg-emerald-100 border border-emerald-300">
+                            Bill
+                        </button>
+                    `;
+                    if (isAdmin) {
+                        actionsHtml += `
+                            <button type="button" onclick="reopenClosedOrder('${order.id}')"
+                                class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-300">
+                                Reopen
+                            </button>
+                        `;
+                    }
+                } else {
+                    actionsHtml += `
+                        <button type="button" onclick="openGenerateBillModal('${order.id}')" title="Generate Bill for this Model"
+                            class="px-2 py-1 rounded-lg text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200">
+                            Bill
+                        </button>
+                        <button type="button" onclick="openOrderModal('${order.id}')" title="Edit Order"
+                            class="px-2 py-1 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-300">
+                            Edit
+                        </button>
+                    `;
+
+                    if (isAdmin) {
+                        actionsHtml += `
+                            <button type="button" onclick="openBillAndCloseModal('${order.id}')" title="Ship & Close Order"
+                                class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white border-none">
+                                Close
+                            </button>
+                            <button type="button" onclick="confirmDeleteOrder('${order.id}')" title="Delete Order"
+                                class="px-2 py-1 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200">
+                                Del
+                            </button>
+                        `;
+                    }
+                }
+                actionsHtml += '</div>';
+
+                const col9 = `<td style="text-align: right;">${actionsHtml}</td>`;
+
+                tr.innerHTML = col1 + col2 + col3 + col4 + col5 + col6 + col7 + col8 + col9;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('footer-summary-text').textContent = `Showing ${orders.length} model${orders.length === 1 ? '' : 's'}`;
+            document.getElementById('footer-total-qty').textContent = visibleTotalQty;
+            document.getElementById('footer-total-amount').textContent = formatCurrency(visibleTotalAmount);
+        }
+
+        // ---------------------------------------------------------------------
+        // 5. Add / Edit Order Modal Handlers
+        // ---------------------------------------------------------------------
+        function openOrderModal(orderId = null) {
+            const isAdmin = currentRole === 'admin';
+            const pageSelect = document.getElementById('form-page-select');
+            pageSelect.innerHTML = appData.pages.map(p =>
+                `<option value="${p.id}" ${p.id === activePageId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`
+            ).join('');
+
+            const statusSelect = document.getElementById('form-status-select');
+            const customerHint = document.getElementById('customer-status-lock-hint');
+
+            if (isAdmin) {
+                statusSelect.disabled = false;
+                customerHint.classList.add('hidden');
+            } else {
+                statusSelect.disabled = true;
+                customerHint.classList.remove('hidden');
+            }
+
+            if (orderId) {
+                const order = appData.orders.find(o => o.id === orderId);
+                if (!order) return;
+                document.getElementById('order-modal-title').textContent = `Edit Model: ${order.modelNumber}`;
+                document.getElementById('form-order-id').value = order.id;
+                document.getElementById('form-model-number').value = order.modelNumber;
+                pageSelect.value = order.pageId;
+                tempFormSizes = [...(order.sizes || [])];
+                tempFormPicDataUrl = order.picture || '';
+
+                document.getElementById('form-quantity').value = Math.max(1, parseInt(order.quantity, 10) || 1);
+                document.getElementById('form-unit-price').value = parseFloat(order.unitPrice) || 0;
+
+                const modDone = Boolean(order.modellingDone);
+                document.getElementById('form-modelling-done').checked = modDone;
+                const modInput = document.getElementById('form-modelling-charge');
+                modInput.disabled = !modDone;
+                modInput.value = parseFloat(order.modellingCharge) || 0;
+
+                const paintDone = Boolean(order.paintingDone);
+                document.getElementById('form-painting-done').checked = paintDone;
+                const paintInput = document.getElementById('form-painting-charge');
+                paintInput.disabled = !paintDone;
+                paintInput.value = parseFloat(order.paintingCharge) || 0;
+
+                statusSelect.value = order.status;
+                document.getElementById('form-order-note').value = order.note || '';
+            } else {
+                document.getElementById('order-modal-title').textContent = 'Add Model Order';
+                document.getElementById('form-order-id').value = '';
+                document.getElementById('form-model-number').value = '';
+                tempFormSizes = [];
+                tempFormPicDataUrl = '';
+
+                document.getElementById('form-quantity').value = 1;
+                document.getElementById('form-unit-price').value = 0;
+
+                document.getElementById('form-modelling-done').checked = false;
+                const modInput = document.getElementById('form-modelling-charge');
+                modInput.disabled = true;
+                modInput.value = 0;
+
+                document.getElementById('form-painting-done').checked = false;
+                const paintInput = document.getElementById('form-painting-charge');
+                paintInput.disabled = true;
+                paintInput.value = 0;
+
+                statusSelect.value = 'Placed';
+                document.getElementById('form-order-note').value = '';
+            }
+
+            document.getElementById('form-size-input').value = '';
+            renderFormSizeChips();
+            renderFormPicturePreview();
+            recalculateModalPrice();
+            openModal('order-modal');
+        }
+
+        function closeOrderModal() {
+            closeModal('order-modal');
+        }
+
+        function toggleExtraChargeInput(type) {
+            if (type === 'modelling') {
+                const checked = document.getElementById('form-modelling-done').checked;
+                const input = document.getElementById('form-modelling-charge');
+                input.disabled = !checked;
+                if (!checked) input.value = 0;
+            } else if (type === 'painting') {
+                const checked = document.getElementById('form-painting-done').checked;
+                const input = document.getElementById('form-painting-charge');
+                input.disabled = !checked;
+                if (!checked) input.value = 0;
+            }
+            recalculateModalPrice();
+        }
+
+        function recalculateModalPrice() {
+            const qty = Math.max(1, parseInt(document.getElementById('form-quantity').value, 10) || 1);
+            const unitPrice = Math.max(0, parseFloat(document.getElementById('form-unit-price').value) || 0);
+            const modDone = document.getElementById('form-modelling-done').checked;
+            const modFee = modDone ? Math.max(0, parseFloat(document.getElementById('form-modelling-charge').value) || 0) : 0;
+            const paintDone = document.getElementById('form-painting-done').checked;
+            const paintFee = paintDone ? Math.max(0, parseFloat(document.getElementById('form-painting-charge').value) || 0) : 0;
+
+            const total = (unitPrice * qty) + modFee + paintFee;
+            document.getElementById('form-live-total-preview').textContent = formatCurrency(total);
+        }
+
+        function handleSizeInputKey(event) {
+            if (event.key === 'Enter' || event.key === ',') {
+                event.preventDefault();
+                addSizesFromInput();
+            }
+        }
+
+        function addSizesFromInput() {
+            const input = document.getElementById('form-size-input');
+            const raw = input.value.trim();
+            if (!raw) return;
+            raw.split(',').map(s => s.trim()).filter(Boolean).forEach(part => {
+                if (!tempFormSizes.includes(part)) tempFormSizes.push(part);
+            });
+            input.value = '';
+            renderFormSizeChips();
+        }
+
+        function removeFormSizeChip(index) {
+            tempFormSizes.splice(index, 1);
+            renderFormSizeChips();
+        }
+
+        function renderFormSizeChips() {
+            const container = document.getElementById('form-sizes-chips');
+            if (tempFormSizes.length === 0) {
+                container.innerHTML = '<span class="text-xs text-slate-400 italic">No sizes added yet (e.g., 120mm, 200mm)</span>';
+                return;
+            }
+            container.innerHTML = tempFormSizes.map((sz, idx) => `
+                <span class="size-chip gap-1.5">
+                    <span>${escapeHtml(sz)}</span>
+                    <button type="button" onclick="removeFormSizeChip(${idx})" class="bg-transparent border-none text-indigo-600 font-bold p-0">✕</button>
+                </span>
+            `).join('');
+        }
+
+        function handleFormPicChange(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            compressImageFile(file, (dataUrl) => {
+                tempFormPicDataUrl = dataUrl;
+                renderFormPicturePreview();
+            });
+            event.target.value = '';
+        }
+
+        function clearFormPicture() {
+            tempFormPicDataUrl = '';
+            renderFormPicturePreview();
+        }
+
+        function renderFormPicturePreview() {
+            const box = document.getElementById('form-pic-preview-box');
+            const removeBtn = document.getElementById('form-remove-pic-btn');
+            if (tempFormPicDataUrl) {
+                box.innerHTML = `<img src="${tempFormPicDataUrl}" alt="Preview" style="width: 100%; height: 100%; object-fit: cover;">`;
+                removeBtn.classList.remove('hidden');
+            } else {
+                box.innerHTML = '<span class="text-[10px] text-slate-400">No Pic</span>';
+                removeBtn.classList.add('hidden');
+            }
+        }
+
+        async function handleSaveOrder(event) {
+            event.preventDefault();
+            addSizesFromInput();
+
+            const orderId = document.getElementById('form-order-id').value;
+            const modelNumber = document.getElementById('form-model-number').value.trim();
+            const pageId = document.getElementById('form-page-select').value;
+            const quantity = Math.max(1, parseInt(document.getElementById('form-quantity').value, 10) || 1);
+            const unitPrice = Math.max(0, parseFloat(document.getElementById('form-unit-price').value) || 0);
+            const modellingDone = document.getElementById('form-modelling-done').checked;
+            const modellingCharge = modellingDone ? Math.max(0, parseFloat(document.getElementById('form-modelling-charge').value) || 0) : 0;
+            const paintingDone = document.getElementById('form-painting-done').checked;
+            const paintingCharge = paintingDone ? Math.max(0, parseFloat(document.getElementById('form-painting-charge').value) || 0) : 0;
+            const status = document.getElementById('form-status-select').value;
+            const note = document.getElementById('form-order-note').value.trim();
+
+            if (!modelNumber) {
+                showToast('Please enter a Model Number', 'error');
+                return;
+            }
+            if (tempFormSizes.length === 0) {
+                showToast('Please add at least one Size', 'error');
+                return;
+            }
+
+            if (orderId) {
+                const order = appData.orders.find(o => o.id === orderId);
+                if (order && !order.closed) {
+                    order.modelNumber = modelNumber;
+                    order.pageId = pageId;
+                    order.picture = tempFormPicDataUrl;
+                    order.sizes = [...tempFormSizes];
+                    order.quantity = quantity;
+                    order.unitPrice = unitPrice;
+                    order.modellingDone = modellingDone;
+                    order.modellingCharge = modellingCharge;
+                    order.paintingDone = paintingDone;
+                    order.paintingCharge = paintingCharge;
+                    order.note = note;
+                    if (currentRole === 'admin') {
+                        order.status = status;
+                    }
+                }
+                showToast(`Updated model ${modelNumber}`, 'success');
+            } else {
+                const todayDisplay = formatDisplayDate(getTodayIsoDate());
+                appData.orders.unshift({
+                    id: 'ord_' + Date.now(),
+                    pageId,
+                    modelNumber,
+                    picture: tempFormPicDataUrl,
+                    sizes: [...tempFormSizes],
+                    quantity,
+                    unitPrice,
+                    modellingDone,
+                    modellingCharge,
+                    paintingDone,
+                    paintingCharge,
+                    status: currentRole === 'admin' ? status : 'Placed',
+                    note,
+                    closed: false,
+                    closedAt: null,
+                    createdAt: todayDisplay
+                });
+                activeView = 'page';
+                activePageId = pageId;
+                showToast(`Added model ${modelNumber}`, 'success');
+            }
+
+            await saveStateToStorage();
+            closeOrderModal();
+            renderPageTabs();
+            renderCurrentView();
+        }
+
+        // ---------------------------------------------------------------------
+        // 6. Inline Table Updates
+        // ---------------------------------------------------------------------
+        function triggerInlinePicUpload(orderId) {
+            inlineTargetOrderId = orderId;
+            document.getElementById('inline-pic-input').click();
+        }
+
+        function handleInlinePicChange(event) {
+            const file = event.target.files[0];
+            if (!file || !inlineTargetOrderId) return;
+            compressImageFile(file, async (dataUrl) => {
+                const order = appData.orders.find(o => o.id === inlineTargetOrderId);
+                if (order && !order.closed) {
+                    order.picture = dataUrl;
+                    await saveStateToStorage();
+                    renderCurrentView();
+                    showToast(`Updated image for ${order.modelNumber}`, 'success');
+                }
+                inlineTargetOrderId = null;
+            });
+            event.target.value = '';
+        }
+
+        async function updateOrderQuantity(orderId, newQtyRaw) {
+            const order = appData.orders.find(o => o.id === orderId);
+            if (!order || order.closed) return;
+            order.quantity = Math.max(1, parseInt(newQtyRaw, 10) || 1);
+            await saveStateToStorage();
+            renderCurrentView();
+            showToast(`Updated ${order.modelNumber} qty to ${order.quantity}`, 'success');
+        }
+
+        async function updateOrderUnitPrice(orderId, newPriceRaw) {
+            const order = appData.orders.find(o => o.id === orderId);
+            if (!order || order.closed) return;
+            order.unitPrice = Math.max(0, parseFloat(newPriceRaw) || 0);
+            await saveStateToStorage();
+            renderCurrentView();
+            showToast(`Updated ${order.modelNumber} price to ${formatCurrency(order.unitPrice)}`, 'success');
+        }
+
+        async function updateOrderStatus(orderId, newStatus) {
+            if (currentRole !== 'admin') return;
+            const order = appData.orders.find(o => o.id === orderId);
+            if (!order || order.closed) return;
+            order.status = newStatus;
+            await saveStateToStorage();
+            renderCurrentView();
+            showToast(`${order.modelNumber} → ${newStatus}`, 'success');
+        }
+
+        function confirmDeleteOrder(orderId) {
+            if (currentRole !== 'admin') return;
+            const order = appData.orders.find(o => o.id === orderId);
+            if (!order) return;
+
+            openConfirmDialog(
+                'Delete Model Order?',
+                `Are you sure you want to delete "${order.modelNumber}"? This cannot be undone.`,
+                async () => {
+                    appData.orders = appData.orders.filter(o => o.id !== orderId);
+                    await saveStateToStorage();
+                    renderPageTabs();
+                    renderCurrentView();
+                    showToast(`Deleted ${order.modelNumber}`, 'info');
+                }
+            );
+        }
+
+        // ---------------------------------------------------------------------
+        // 7. Ship & Close Workflow + Dynamic Invoice Generator
+        // ---------------------------------------------------------------------
+        function openBillAndCloseModal(orderId) {
+            if (currentRole !== 'admin') return;
+            const order = appData.orders.find(o => o.id === orderId);
+            if (!order) return;
+            const page = appData.pages.find(p => p.id === order.pageId);
+
+            document.getElementById('close-modal-order-id').value = order.id;
+            document.getElementById('close-modal-model-label').textContent = `${order.modelNumber} • Amount: ${formatCurrency(calculateOrderTotal(order))}`;
+            document.getElementById('close-shipment-date-input').value = (page && page.shipmentDate) || getTodayIsoDate();
+            document.getElementById('close-tracking-input').value = (page && page.trackingId) || '';
+
+            openModal('bill-close-modal');
+        }
+
+        function closeBillModal() {
+            closeModal('bill-close-modal');
+        }
+
+        async function handleBillAndCloseSubmit(event) {
+            event.preventDefault();
+            if (currentRole !== 'admin') return;
+
+            const orderId = document.getElementById('close-modal-order-id').value;
+            const shipmentDate = document.getElementById('close-shipment-date-input').value || getTodayIsoDate();
+            const trackingId = document.getElementById('close-tracking-input').value.trim();
+
+            if (!trackingId) {
+                showToast('Please enter a Shipment Tracking ID', 'error');
+                return;
+            }
+
+            const order = appData.orders.find(o => o.id === orderId);
+            if (!order) return;
+
+            const page = appData.pages.find(p => p.id === order.pageId);
+            if (page) {
+                page.shipmentDate = shipmentDate;
+                page.trackingId = trackingId;
+            }
+
+            const closedDate = formatDisplayDate(getTodayIsoDate());
+            order.shipmentDate = shipmentDate;
+            order.trackingId = trackingId;
+            order.status = 'Shipped';
+            order.closed = true;
+            order.closedAt = closedDate;
+
+            await saveStateToStorage();
+            closeBillModal();
+            renderPageTabs();
+            renderCurrentView();
+            showToast(`Order ${order.modelNumber} shipped, closed & saved to Vault`, 'success');
+        }
+
+        async function reopenClosedOrder(orderId) {
+            if (currentRole !== 'admin') return;
+            const order = appData.orders.find(o => o.id === orderId);
+            if (!order) return;
+
+            order.closed = false;
+            order.closedAt = null;
+            if (order.pageId === 'archived' && appData.pages.length > 0) {
+                order.pageId = appData.pages[0].id;
+            }
+            await saveStateToStorage();
+            renderPageTabs();
+            renderCurrentView();
+            showToast(`Reopened order ${order.modelNumber}`, 'info');
+        }
+
+        function openGenerateBillModal(singleOrderId = null) {
+            currentBillScopeOrderId = singleOrderId;
+            const autoInvNum = 'ATD-' + new Date().getFullYear() + '-' + String(Math.floor(1000 + Math.random() * 9000));
+            document.getElementById('bill-invoice-number').value = autoInvNum;
+            document.getElementById('bill-tax-rate').value = 0;
+            document.getElementById('bill-shipping-fee').value = 0;
+
+            renderGeneratedBillDocument();
+            openModal('generated-bill-modal');
+        }
+
+        function closeGeneratedBillModal() {
+            closeModal('generated-bill-modal');
+        }
+
+        function getBillTargetOrdersAndMeta() {
+            if (currentBillScopeOrderId) {
+                const ord = appData.orders.find(o => o.id === currentBillScopeOrderId);
+                if (!ord) return { orders: [], customerName: 'Customer', pageTitle: 'Single Order Invoice', orderDate: '', shipmentDate: '', trackingId: '' };
+                const page = appData.pages.find(p => p.id === ord.pageId);
+                return {
+                    orders: [ord],
+                    customerName: (page && page.customer) || ord.archivedCustomer || 'Customer',
+                    pageTitle: `${page ? page.name : (ord.archivedPageName || 'Order')} (${ord.modelNumber})`,
+                    orderDate: (page && page.orderDate) || ord.archivedOrderDate || '',
+                    shipmentDate: (page && page.shipmentDate) || ord.archivedShipmentDate || ord.shipmentDate || '',
+                    trackingId: (page && page.trackingId) || ord.archivedTrackingId || ord.trackingId || ''
+                };
+            }
+
+            if (activeView === 'vault') {
+                return {
+                    orders: appData.orders.filter(o => o.closed),
+                    customerName: 'Consolidated Archive Statement',
+                    pageTitle: 'Closed Reference Vault',
+                    orderDate: '',
+                    shipmentDate: '',
+                    trackingId: ''
+                };
+            }
+
+            const page = appData.pages.find(p => p.id === activePageId) || appData.pages[0];
+            return {
+                orders: page ? appData.orders.filter(o => o.pageId === page.id) : [],
+                customerName: page ? page.customer : 'Customer',
+                pageTitle: page ? page.name : 'Order Set',
+                orderDate: page ? (page.orderDate || '') : '',
+                shipmentDate: page ? (page.shipmentDate || '') : '',
+                trackingId: page ? (page.trackingId || '') : ''
+            };
+        }
+
+        function renderGeneratedBillDocument() {
+            const { orders, customerName, pageTitle, orderDate, shipmentDate, trackingId } = getBillTargetOrdersAndMeta();
+            const invoiceNum = document.getElementById('bill-invoice-number').value.trim() || 'ATD-INV-001';
+            const taxRate = Math.max(0, parseFloat(document.getElementById('bill-tax-rate').value) || 0);
+            const shippingFee = Math.max(0, parseFloat(document.getElementById('bill-shipping-fee').value) || 0);
+            const todayFormatted = formatDisplayDate(getTodayIsoDate());
+
+            document.getElementById('gen-bill-modal-title').textContent = `AnyThreeD Invoice — ${pageTitle}`;
+
+            let subtotal = 0;
+            const rowsHtml = orders.map((o, idx) => {
+                const qty = Math.max(1, parseInt(o.quantity, 10) || 1);
+                const unitPrice = parseFloat(o.unitPrice) || 0;
+                const modFee = o.modellingDone ? (parseFloat(o.modellingCharge) || 0) : 0;
+                const paintFee = o.paintingDone ? (parseFloat(o.paintingCharge) || 0) : 0;
+                const lineTotal = calculateOrderTotal(o);
+                subtotal += lineTotal;
+
+                const extras = [];
+                if (o.modellingDone) extras.push(`3D Modelling (${formatCurrency(modFee)})`);
+                if (o.paintingDone) extras.push(`Painting/Finishing (${formatCurrency(paintFee)})`);
+
+                return `
+                    <tr style="border-bottom: 1px solid #e2e8f0;">
+                        <td style="padding: 10px 8px; font-size: 12px; color: #64748b;">${idx + 1}</td>
+                        <td style="padding: 10px 8px;">
+                            <div class="font-mono" style="font-weight: 700; font-size: 12px; color: #0f172a;">${escapeHtml(o.modelNumber)}</div>
+                            <div style="font-size: 11px; color: #475569;">Sizes: ${escapeHtml((o.sizes || []).join(', ') || 'Standard')}${o.note ? ' • ' + escapeHtml(o.note) : ''}</div>
+                            ${extras.length ? `<div style="font-size: 11px; color: #4338ca; font-weight: 600;">+ ${escapeHtml(extras.join(' + '))}</div>` : ''}
+                        </td>
+                        <td class="font-mono" style="padding: 10px 8px; text-align: center; font-size: 12px;">${qty}</td>
+                        <td class="font-mono" style="padding: 10px 8px; text-align: right; font-size: 12px;">${formatCurrency(unitPrice)}</td>
+                        <td class="font-mono" style="padding: 10px 8px; text-align: right; font-size: 12px;">${formatCurrency(modFee + paintFee)}</td>
+                        <td class="font-mono" style="padding: 10px 8px; text-align: right; font-weight: 700; font-size: 12px; color: #0f172a;">${formatCurrency(lineTotal)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const taxAmount = (subtotal * taxRate) / 100;
+            const grandTotal = subtotal + taxAmount + shippingFee;
+
+            const sheet = document.getElementById('printable-invoice-sheet');
+            sheet.innerHTML = `
+                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 20px; border-bottom: 2px solid #0f172a;">
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <div style="width: 34px; height: 34px; border-radius: 8px; background: #0f172a; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px;">A3D</div>
+                            <h2 style="font-size: 24px; font-weight: 800; margin: 0; color: #0f172a;">AnyThreeD</h2>
+                        </div>
+                        <p style="font-size: 12px; color: #64748b; margin: 4px 0 0 0;">Custom 3D Printing, CAD Modelling &amp; Finishing Studio</p>
+                    </div>
+                    <div style="text-align: right;">
+                        <span style="display: inline-block; padding: 4px 10px; border-radius: 6px; background: #0f172a; color: #fff; font-size: 11px; font-weight: 700; text-transform: uppercase;">Tax / Proforma Invoice</span>
+                        <p class="font-mono" style="font-size: 14px; font-weight: 700; color: #0f172a; margin: 8px 0 2px 0;">${escapeHtml(invoiceNum)}</p>
+                        <p style="font-size: 12px; color: #64748b; margin: 0;">Bill Date: ${escapeHtml(todayFormatted)}</p>
+                    </div>
+                </div>
+
+                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; padding: 18px 0; border-bottom: 1px solid #e2e8f0; font-size: 12px;">
+                    <div>
+                        <p style="font-weight: 700; text-transform: uppercase; color: #94a3b8; font-size: 10px; margin: 0;">Billed To</p>
+                        <p style="font-size: 14px; font-weight: 700; color: #0f172a; margin: 3px 0;">${escapeHtml(customerName || 'Valued Customer')}</p>
+                        <p style="color: #64748b; margin: 0;">Order Batch: ${escapeHtml(pageTitle)}</p>
+                    </div>
+                    <div style="text-align: right;">
+                        <p style="font-weight: 700; text-transform: uppercase; color: #94a3b8; font-size: 10px; margin: 0;">Shipment &amp; Order Info</p>
+                        ${orderDate ? `<p style="color: #334155; margin: 3px 0;">Order Date: <strong>${escapeHtml(formatDisplayDate(orderDate))}</strong></p>` : ''}
+                        ${shipmentDate ? `<p style="color: #334155; margin: 3px 0;">Shipment Date: <strong>${escapeHtml(formatDisplayDate(shipmentDate))}</strong></p>` : ''}
+                        ${trackingId ? `<p class="font-mono" style="color: #0369a1; font-weight: 700; margin: 3px 0;">Tracking ID: ${escapeHtml(trackingId)}</p>` : ''}
+                        ${(!orderDate && !shipmentDate && !trackingId) ? `<p style="color: #64748b; margin: 3px 0;">Total Models: <strong>${orders.length}</strong></p>` : ''}
+                    </div>
+                </div>
+
+                <div style="overflow-x: auto; margin-top: 18px;">
+                    <table style="width: 100%; border-collapse: collapse; text-align: left;">
+                        <thead>
+                            <tr style="background: #f1f5f9; color: #334155; font-size: 10px; font-weight: 700; text-transform: uppercase; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
+                                <th style="padding: 10px 8px; width: 32px;">#</th>
+                                <th style="padding: 10px 8px;">Model &amp; Specifications</th>
+                                <th style="padding: 10px 8px; width: 55px; text-align: center;">Qty</th>
+                                <th style="padding: 10px 8px; width: 95px; text-align: right;">Unit Price</th>
+                                <th style="padding: 10px 8px; width: 95px; text-align: right;">Mod/Paint</th>
+                                <th style="padding: 10px 8px; width: 110px; text-align: right;">Line Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml || '<tr><td colspan="6" style="padding: 24px; text-align: center; font-size: 12px; color: #94a3b8;">No items selected for billing.</td></tr>'}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div style="margin-top: 24px; display: flex; justify-content: flex-end;">
+                    <div style="width: 280px; font-size: 12px;">
+                        <div style="display: flex; justify-content: space-between; color: #475569; margin-bottom: 6px;">
+                            <span>Items Subtotal:</span>
+                            <span class="font-mono" style="font-weight: 600;">${formatCurrency(subtotal)}</span>
+                        </div>
+                        ${taxRate > 0 ? `
+                        <div style="display: flex; justify-content: space-between; color: #475569; margin-bottom: 6px;">
+                            <span>Tax / GST (${taxRate}%):</span>
+                            <span class="font-mono" style="font-weight: 600;">${formatCurrency(taxAmount)}</span>
+                        </div>` : ''}
+                        ${shippingFee > 0 ? `
+                        <div style="display: flex; justify-content: space-between; color: #475569; margin-bottom: 6px;">
+                            <span>Shipping &amp; Handling:</span>
+                            <span class="font-mono" style="font-weight: 600;">${formatCurrency(shippingFee)}</span>
+                        </div>` : ''}
+                        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 2px solid #0f172a; font-size: 14px; font-weight: 800; color: #0f172a;">
+                            <span>Grand Total:</span>
+                            <span class="font-mono" style="font-size: 16px; color: #047857;">${formatCurrency(grandTotal)}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 36px; padding-top: 14px; border-top: 1px solid #e2e8f0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 11px; color: #94a3b8;">
+                    <span>Thank you for choosing AnyThreeD!</span>
+                    <span>Computer-generated invoice • No signature required</span>
+                </div>
+            `;
+        }
+
+        function printGeneratedBill() {
+            const invoiceHtml = document.getElementById('printable-invoice-sheet').innerHTML;
+            const invoiceNum = document.getElementById('bill-invoice-number').value.trim() || 'AnyThreeD-Invoice';
+            const printWin = window.open('', '_blank', 'width=900,height=750');
+            if (!printWin) {
+                showToast('Please allow popups to print or save as PDF', 'error');
+                return;
+            }
+            printWin.document.write(`<!DOCTYPE html>
+<html>
+<head>
+    <title>${escapeHtml(invoiceNum)} — AnyThreeD</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; background: #fff; color: #0f172a; padding: 32px; margin: 0; }
+        .font-mono { font-family: ui-monospace, SFMono-Regular, monospace; }
+        .container { max-width: 780px; margin: 0 auto; }
+    </style>
+</head>
+<body>
+    <div class="container">${invoiceHtml}</div>
+    <script>
+        window.onload = function() { setTimeout(function() { window.print(); }, 250); };
+    <\/script>
+</body>
+</html>`);
+            printWin.document.close();
+        }
+
+        function downloadGeneratedBillHtml() {
+            const invoiceHtml = document.getElementById('printable-invoice-sheet').innerHTML;
+            const invoiceNum = (document.getElementById('bill-invoice-number').value.trim() || 'AnyThreeD-Invoice').replace(/[^a-zA-Z0-9_-]/g, '_');
+            const fullHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${escapeHtml(invoiceNum)} — AnyThreeD Invoice</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; padding: 32px; margin: 0; }
+        .font-mono { font-family: ui-monospace, SFMono-Regular, monospace; }
+        .sheet { background: #fff; max-width: 780px; margin: 0 auto; border-radius: 12px; border: 1px solid #e2e8f0; padding: 36px; }
+    </style>
+</head>
+<body>
+    <div class="sheet">${invoiceHtml}</div>
+</body>
+</html>`;
+            const blob = new Blob([fullHtml], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${invoiceNum}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`Downloaded ${invoiceNum}.html`, 'success');
+        }
+
+        // ---------------------------------------------------------------------
+        // 8. Image Lightbox Preview, Backup & Utilities
+        // ---------------------------------------------------------------------
+        function previewImage(orderId) {
+            const order = appData.orders.find(o => o.id === orderId);
+            if (!order || !order.picture) return;
+
+            document.getElementById('preview-modal-title').textContent = `Model Reference: ${order.modelNumber}`;
+            const dlBtn = document.getElementById('preview-download-btn');
+            dlBtn.href = order.picture;
+            dlBtn.download = `${order.modelNumber}-reference.jpg`;
+
+            const body = document.getElementById('preview-modal-body');
+            body.innerHTML = `<img src="${order.picture}" alt="${escapeHtml(order.modelNumber)}" style="max-height: 75vh; max-width: 100%; border-radius: 0.75rem; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">`;
+            openModal('preview-modal');
+        }
+
+        function closePreviewModal() {
+            closeModal('preview-modal');
+            document.getElementById('preview-modal-body').innerHTML = '';
+        }
+
+        function compressImageFile(file, callback) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxDim = 900;
+                    let width = img.width;
+                    let height = img.height;
+                    if (width > maxDim || height > maxDim) {
+                        if (width > height) {
+                            height = Math.round((height * maxDim) / width);
+                            width = maxDim;
+                        } else {
+                            width = Math.round((width * maxDim) / height);
+                            height = maxDim;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    callback(canvas.toDataURL('image/jpeg', 0.82));
+                };
+                img.onerror = () => callback(e.target.result);
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function exportFullBackup() {
+            const dataStr = JSON.stringify(appData, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateTag = getTodayIsoDate();
+            a.href = url;
+            a.download = `anythreed-orders-backup-${dateTag}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Full AnyThreeD backup JSON exported', 'success');
+        }
+
+        function importFullBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!Array.isArray(parsed.pages) || !Array.isArray(parsed.orders)) {
+                        throw new Error('Invalid format');
+                    }
+                    appData = {
+                        adminPin: parsed.adminPin || appData.adminPin || '1234',
+                        pages: parsed.pages,
+                        orders: parsed.orders
+                    };
+                    if (appData.pages.length === 0) {
+                        appData.pages.push({ id: 'page_' + Date.now(), name: 'Order Set #01', customer: 'Walk-in', createdAt: formatDisplayDate(getTodayIsoDate()) });
+                    }
+                    activeView = 'page';
+                    activePageId = appData.pages[0].id;
+                    await saveStateToStorage();
+                    renderPageTabs();
+                    renderCurrentView();
+                    showToast('Backup restored successfully', 'success');
+                } catch (err) {
+                    showToast('Invalid JSON backup file', 'error');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+        }
+
+        function openConfirmDialog(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            pendingConfirmCallback = onConfirm;
+            document.getElementById('confirm-proceed-btn').onclick = async () => {
+                closeModal('confirm-modal');
+                if (pendingConfirmCallback) await pendingConfirmCallback();
+            };
+            openModal('confirm-modal');
+        }
+
+        function copyTextValue(text, customMsg = 'Copied to clipboard') {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => showToast(customMsg, 'success')).catch(() => fallbackCopy(text, customMsg));
+            } else {
+                fallbackCopy(text, customMsg);
+            }
+        }
+
+        function fallbackCopy(text, customMsg) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast(customMsg, 'success');
+            } catch (e) {
+                showToast('Unable to copy text', 'error');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgColors = {
+                success: '#065f46',
+                error: '#9f1239',
+                info: '#0f172a'
+            };
+            toast.style.cssText = `background-color: ${bgColors[type] || bgColors.info}; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 12px; font-weight: 600; box-shadow: 0 10px 25px rgba(0,0,0,0.2);`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 2800);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // ---------------------------------------------------------------------
+        // 9. Application Initialization
+        // ---------------------------------------------------------------------
+        window.onload = async function () {
+            const loaded = await loadStateFromStorage();
+            if (loaded && Array.isArray(loaded.pages) && loaded.pages.length > 0) {
+                appData = {
+                    adminPin: loaded.adminPin || '1234',
+                    pages: loaded.pages,
+                    orders: Array.isArray(loaded.orders) ? loaded.orders : []
+                };
+            } else {
+                appData = createDefaultSeedData();
+                await saveStateToStorage();
+            }
+
+            activePageId = appData.pages[0].id;
+
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('role') === 'customer') {
+                currentRole = 'customer';
+            } else {
+                currentRole = 'admin';
+            }
+
+            applyRoleUI();
+        };
+    </script>
+</body>
+</html>
